@@ -1,0 +1,167 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fbfcfa"><title>PICK / 今天去哪</title>
+<style>
+*{box-sizing:border-box}body{background:#fbfcfa;color:#253b3c;margin:0;font:16px system-ui,sans-serif;--cyan:#007d93;--line:#dae8e6}
+main{max-width:490px;margin:auto;padding:24px 21px 52px}button,input{font:inherit;color:inherit;background:none;border:0}button{cursor:pointer;font-weight:650;touch-action:manipulation}button:active{opacity:.7}
+header,nav,form,section,li,aside{display:flex;align-items:center;justify-content:space-between}
+header{font:italic 1000 32px Arial;letter-spacing:-2px;margin-bottom:26px}header b{display:inline-block;width:32px;height:23px;background:repeating-linear-gradient(90deg,#60c1bd 0 7px,transparent 7px 11px);transform:skew(-20deg);margin-right:8px}
+header button,section button{color:#456466;font:14px system-ui;padding:8px 0 8px 14px}
+nav{padding:4px;background:#e1efed;border-radius:12px}nav button{height:42px;color:#486465;flex:1;border-radius:9px}nav [aria-pressed=true]{background:white;color:#006779;box-shadow:0 2px 6px #20545217}
+aside{font:13px monospace;color:var(--cyan);margin:22px 0 10px;letter-spacing:1px}
+aside:after{content:"";color:#60c1bd;height:13px;width:52px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 4px,currentColor 4px 7px,transparent 7px 9px)}
+#stage{position:relative;background:linear-gradient(#c9efeb,#f3fdfb 48%,#c9efeb);border-radius:22px;text-align:center;padding:12px 0}
+#stage div{height:52px;line-height:52px;color:#4d7475;font-size:21px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#stage h1{margin:0;min-height:91px;padding:12px 15px;display:grid;align-items:center;overflow-wrap:anywhere;font-size:clamp(32px,10vw,48px);line-height:1.2;letter-spacing:-1px;color:var(--cyan);position:relative}
+h1:before,h1:after{content:'';position:absolute;width:14px;background:#60c1bd;height:3px}h1:after{right:0}
+#spin{width:100%;background:var(--cyan);color:white;height:60px;font-weight:850;font-size:20px;border-radius:17px;margin:14px 0 28px}
+section{margin-bottom:12px}small{color:#486465;font:14px monospace;margin-left:8px}form{border:1px solid #c8dfdb;border-radius:10px;background:white;padding:5px}
+input{min-width:0;flex:1;padding:8px}form button{background:#d8f2ef;color:#006879;border-radius:7px;height:40px;padding:0 14px}
+ul{padding:0;margin:10px 0;counter-reset:num}li{counter-increment:num;border-bottom:1px solid var(--line);gap:15px;overflow-wrap:anywhere;min-height:50px}li:before{content:counter(num,decimal-leading-zero);font:13px monospace;color:#577373}li button{margin-left:auto;color:#486465;font-size:22px;width:44px;height:44px;flex:none}
+footer{color:#486465;font-size:13px;text-align:center;margin-top:24px}
+
+#stage.won #prev{font:700 14px/52px system-ui;letter-spacing:3px;color:#316c70}
+#stage.won #next{font:800 clamp(16px,4.7vw,21px)/1.35 system-ui;display:grid;place-items:center;color:#134b50;white-space:normal;padding:0 8px;text-wrap:balance}
+#stage.won h1{letter-spacing:0}
+#stage.won h1:before,#stage.won h1:after{width:12px;box-shadow:0 -7px #60c1bd,0 7px #60c1bd;transform:skewY(20deg)}
+#stage.won h1:after{transform:skewY(-20deg)}
+@media(prefers-reduced-motion:no-preference){
+ #stage.won h1:before,#stage.won h1:after{display:none}
+.won #next{animation:hit .43s .09s both}
+@keyframes hit{0%{opacity:0;transform:translateY(9px) scale(.93)}65%{opacity:1;transform:scale(1.04)}100%{transform:none}}
+}
+#sky{position:absolute;pointer-events:none;left:-20px;top:-55px;width:calc(100% + 40px);height:calc(100% + 65px)}
+.won #prev,.won #next,.won h1{position:relative;text-shadow:0 0 5px white,0 0 10px white}
+#stage.won #next{height:auto;min-height:52px;padding:0 16px;line-height:1.45}
+</style>
+<main><header><span><b></b>PICK</span><button id="restore">恢复示例</button></header>
+<nav><button>吃什么</button><button>玩什么</button></nav>
+<aside><span id="status">随机抽选</span></aside>
+<div id="stage" aria-live="polite" aria-atomic="true"><canvas id="sky" aria-hidden="true" hidden></canvas><div id="prev"></div><h1></h1><div id="next"></div></div>
+<button id="spin">随机抽一个</button>
+<section><strong>我的选项<small></small></strong><button id="clearList">清空</button></section>
+<form><input aria-label="添加选项" required autocomplete="off"><button>添加</button></form><ul></ul>
+<footer>每项机会相同 · 选项保存在当前浏览器</footer></main>
+<script>
+const $=s=>document.querySelector(s),defaults=[['日式拉面','火锅','披萨','港式茶餐厅','泰国菜','烤肉'],['看电影','逛公园','唱 K','打保龄球','逛展','骑单车']],tabs=[...document.querySelectorAll('nav button')],out=$('h1'),input=$('input')
+let lists=defaults.map(a=>a.slice()),mode=0,items,timer
+try{lists=JSON.parse(localStorage.getItem('suixin-v1'))||lists}catch{}
+const cheers=[
+ ['先别拍，筷子已经有自己的想法了！','胃已接单，嘴正在赶来的路上！','这顿我请！我请你马上出发！','今天谁劝都没用，我和饭是真爱！','导航开一下，嘴已经先到了！','刚问了胃，它说要坐主桌！','快乐按盘算，先来两盘！','群里说“都行”的，出来领饭！'],
+ ['玩到手机问你：还在使用吗？','今天的步数，全算在快乐头上！','走！给朋友圈攒点证据！','谁说下次一定？今天就是下次！','本人已下线，快乐代班中！','出发！给沙发放一天假！','走！把“有空约”当场抓获！','今天只办一件大事：爽玩！']
+]
+const special=[
+ [
+ [/火锅|打边炉|串串/,'毛肚烫七上八下，我笑得前仰后合！','开涮！先救肥牛，再捞失踪的虾滑！','锅底鸳鸯，干饭我一个顶俩！'],
+ [/烤肉|烧烤|烤串/,'烤肉一滋啦，我的嘴就自动开门了！','老板，加肉！生菜快包不住野心了！'],
+ [/拉面|米线|螺蛳粉|牛肉面/,'开嗦！我单方面宣布，这面归我！','别催，正在跟面条拔河！','吸溜一声，烦恼直接滑走！'],
+ [/披萨|比萨/,'嘴都张好了，芝士还在拉扯！','切四块吧，八块我吃不下！'],
+ [/茶餐厅/,'冻奶茶少冰，菠萝油多一份！','今日粤语听力：靓仔，食咩啊？'],
+ [/泰国|泰式/,'萨瓦迪卡！芒果糯米饭先别撤！','冬阴功一上桌，米饭申请加班！'],
+ [/自助/,'扶墙进，扶墙出，墙说又是你！','先绕场一周，侦察一下敌情！'],
+ [/寿司|日料/,'寿司在转，我的筷子在蹲点！','三文鱼，今天咱俩必须见一面！'],
+ [/奶茶|甜品|蛋糕/,'甜品走另一个胃，放心上！','快乐几分糖？满上！']
+ ],[
+ [/唱\s*[KＫkｋ歌]|KTV/i,'麦给你！隔壁包厢自动升级内场！','原唱先歇会儿，今晚我有巡演！','高音上不去？把麦递给兄弟！'],
+ [/电影|影院/,'片头还没播，爆米花已杀青！','票买两张，一张给我，一张给爆米花！','灯一关，今天我就是影评人！'],
+ [/骑行|骑车|单车/,'出发时环法，回来时问哪儿还车！','风把刘海吹成了限量款！'],
+ [/保龄球/,'全中算我的，进沟算球的！','球还没出手，庆祝动作先练好！'],
+ [/乐园|过山车/,'上车前嘴硬，下车后修复发型！','尖叫包厢已订，坐第一排！'],
+ [/桌游|打牌|麻将/,'友谊第一，赢你这事并列第一！','洗牌！今天的手气刚充满电！'],
+ [/公园|散步|徒步/,'出发！去公园当一只散养的人！','走！看看今天哪棵树最适合发呆！'],
+ [/逛展|看展|美术馆/,'今日展品：精心打扮的本人！','走，去给艺术家一点客流量！'],
+ [/电玩|游戏|街机/,'嘴上最后一局，手已按下再来！','今天的手速只用来打游戏！']
+ ]]
+const recent=[[],[]],previousPick=[null,null]
+const canvas=$('#sky'),ctx=canvas.getContext('2d'),quiet=matchMedia('(prefers-reduced-motion: reduce)')
+let frame
+function stopParty(){
+ cancelAnimationFrame(frame)
+ canvas.hidden=true
+}
+function party(){
+ stopParty()
+ if(quiet.matches||!ctx)return
+ canvas.hidden=false
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio,2)
+ canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d)
+ const colors=['#00a699','#ff6762','#ffaf16','#8369e9','#0483ad','#ff579a']
+ const bursts=[[.17,91,0,0],[.83,77,130,1],[.08,152,430,3],[.92,149,610,2],[.27,49,820,1],[.74,51,1010,4]]
+ const sparks=bursts.flatMap(([x,y,start,c])=>Array.from({length:36},(_,i)=>{
+ const a=i*2.4,rad=(i%3===0?42:72)*(Math.random()*.4+.8)
+ return {x:w*x,y,start,vx:Math.cos(a)*rad,vy:Math.sin(a)*rad,life:700+Math.random()*420,color:colors[(c+i%3)%6],star:i%6===0}
+ }))
+ const begin=performance.now()
+ function paint(now){
+ const elapsed=now-begin
+ ctx.clearRect(0,0,w,h);ctx.lineCap='round'
+ for(const p of sparks){
+ const t=(elapsed-p.start)/p.life
+ if(t<0||t>=1)continue
+ const f=1-(1-t)**3,x=p.x+p.vx*f,y=p.y+p.vy*f+61*t*t
+ ctx.globalAlpha=Math.min(1,2*(1-t));ctx.strokeStyle=ctx.fillStyle=p.color
+ if(p.star){
+ const r=6*(1-t)*(1+.45*Math.sin(t*16))
+ ctx.beginPath()
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,l=i%2?r*.28:r;ctx.lineTo(x+l*Math.cos(a),y+l*Math.sin(a))}
+ ctx.fill()
+ }else{
+ const tail=.19*(1-t)**2
+ ctx.lineWidth=2.6-t;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.vx*tail,y-p.vy*tail-6*t);ctx.stroke()
+ }
+ }
+ if(elapsed<2150)frame=requestAnimationFrame(paint);else stopParty()
+ }
+ frame=requestAnimationFrame(paint)
+}
+function celebrate(){
+ const name=out.textContent,history=recent[mode]
+ const fresh=lines=>lines.filter(line=>!history.includes(line))
+ const custom=fresh(special[mode].find(([pattern])=>pattern.test(name))?.slice(1)||[])
+ const pool=custom.length?custom:fresh(cheers[mode])
+ const line=pool[Math.floor(Math.random()*pool.length)]
+ history.unshift(line);history.length=Math.min(history.length,3)
+ $('#prev').textContent=previousPick[mode]===name?'又是它！':'就它了！'
+ previousPick[mode]=name
+ $('#next').textContent=line
+ $('#stage').classList.add('won');party()
+ $('#stage').setAttribute('aria-live','polite')
+}
+function show(k){
+ let n=items.length
+ $('#prev').textContent=n>1?items[(k<0?n-1:k+n-1)%n]:''
+ $('#next').textContent=n>2?items[(k+1)%n]:''
+ out.textContent=k<0?(n<2?'请添加选项':mode?'今天玩什么？':'今天吃什么？'):items[k]
+ out.style.fontSize=out.textContent.length>7?'26px':''
+}
+function render(){
+ stopParty();$('#stage').classList.remove('won');clearTimeout(timer);timer=null;items=lists[mode]
+ try{localStorage.setItem('suixin-v1',JSON.stringify(lists))}catch{$('footer').textContent='浏览器未能保存选项'}
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ input.placeholder=mode?'输入活动，多个用逗号隔开':'输入餐厅，多个用逗号隔开'
+ $('small').textContent=items.length+' / 20';$('ul').replaceChildren()
+ items.forEach((v,i)=>{let l=document.createElement('li'),b=document.createElement('button');l.textContent=v;b.textContent='×';b.setAttribute('aria-label','删除'+v);b.onclick=()=>{items.splice(i,1);render()};l.append(b);$('ul').append(l)})
+ show(-1);$('#status').textContent='随机抽选';$('#spin').textContent=items.length<2?'添加选项':'随机抽一个'
+}
+tabs.forEach((b,i)=>b.onclick=()=>{if(i!==mode){mode=i;input.value='';render()}})
+$('form').onsubmit=e=>{e.preventDefault();let add=[...new Set(input.value.split(/[,，、;；\n]/).map(v=>v.trim()).filter(v=>v&&!items.includes(v)))]
+ if(!add.length)return alert('请输入新的选项')
+ if(items.length+add.length>20)return alert('每组最多 20 项')
+ items.push(...add);input.value='';input.blur();render()}
+$('#restore').onclick=()=>{if(confirm('用示例替换当前列表？')){lists[mode]=defaults[mode].slice();render()}}
+$('#clearList').onclick=()=>{if(confirm('清空当前列表？')){items.length=0;render();input.focus()}}
+$('#spin').onclick=()=>{
+ if(timer)return
+ if(items.length<2)return input.focus()
+ stopParty();$('#stage').classList.remove('won')
+ $('#stage').setAttribute('aria-live','off')
+ const k=Math.floor(Math.random()*items.length)
+ let i=matchMedia('(prefers-reduced-motion: reduce)').matches?0:16
+ $('#status').textContent='抽选中…';$('#spin').textContent='抽选中…'
+ function tick(){
+ show((k+i)%items.length)
+ if(i){out.animate([{transform:'translateY(-12px)',opacity:.4},{transform:'none',opacity:1}],{duration:60});timer=setTimeout(tick,55+Math.round(260*Math.exp(-.5*--i)))}
+ else{timer=null;celebrate();$('#status').textContent=mode?'今日爽玩':'今日爽吃';$('#spin').textContent='再抽一次';if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.animate([{transform:'scale(.86)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:320})}
+ }
+ tick()
+}
+render()
+</script></html>
