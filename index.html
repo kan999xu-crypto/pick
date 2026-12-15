@@ -31,17 +31,55 @@ footer{color:#486465;font-size:13px;text-align:center;margin-top:24px}
 #sky{position:absolute;pointer-events:none;left:-20px;top:-55px;width:calc(100% + 40px);height:calc(100% + 65px)}
 .won #prev,.won #next,.won h1{position:relative;text-shadow:0 0 5px white,0 0 10px white}
 #stage.won #next{height:auto;min-height:52px;padding:0 16px;line-height:1.45}
+#near{width:100%;background:#d8f2ef;color:#006879;border-radius:12px;margin-top:14px;min-height:46px;font-size:16px}
+#picker{width:min(94vw,460px);max-width:none;height:min(90dvh,820px);max-height:none;border:0;border-radius:20px;padding:16px;background:#fbfcfa;color:#203e41}
+#picker[open]{display:flex;flex-direction:column;gap:10px}
+#picker::backdrop{background:#103c437d}
+body:has(dialog[open]){overflow:hidden}
+#picker section{margin:0;font-size:20px}#picker #close{font-size:26px;padding:0 6px}
+#location,#filters,#action{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#place,#radius{border:1px solid #bbd5d3;padding:10px 7px;border-radius:9px;background:white;font-size:16px;color:inherit;max-width:100%}
+#picker button{color:#006879;font-size:14px;padding:8px 4px}
+#suggest{overflow:auto;max-height:23%;flex-shrink:0}
+#suggest button{background:#e1efed;padding:8px;border-radius:10px;margin:2px}
+#suggest:empty{display:none}
+#anchor{font-size:15px;overflow-wrap:anywhere}
+#notice,.credit,#detail{font-size:13px;color:#486465;line-height:1.5}
+.credit{text-align:center;font-size:12px}.credit a{color:#006879}
+#venues{overflow:auto;flex:1;overscroll-behavior:contain}
+#venues label{display:flex;align-items:center;gap:9px;padding:12px 5px;border-top:1px solid #dceae9;cursor:pointer}
+#venues label:has(:checked){background:#e2f6f2}
+#venues input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--cyan)}
+#venues span{flex:1;overflow-wrap:anywhere;font-weight:650}
+#venues em{font-size:14px;font-weight:400;color:#486465;font-style:normal;display:block;margin-top:4px}
+#venues b{font-size:14px;color:#006879}
+#picker #draw{background:var(--cyan);color:white;border-radius:12px;min-height:46px;flex:1;font-size:16px}
+#draw:disabled{opacity:.55}
+#detail:not(:empty){text-align:center;padding:12px 0 0;font-size:15px}
+#manual{display:block;margin:-14px auto 18px;color:#006879;font-size:15px;padding:10px}
+#manual[hidden]{display:none}
 </style>
 <main><header><span><b></b>PICK</span><button id="restore">恢复示例</button></header>
-<nav><button>吃什么</button><button>玩什么</button></nav>
+<nav><button>吃什么</button><button>玩什么</button></nav><button id="near">◎ 深圳 · 选附近的店</button>
+<dialog id="picker" aria-labelledby="title">
+<section><strong id="title">深圳附近</strong><button id="close" aria-label="关闭">×</button></section>
+<div id="location"><input type="search" id="place" autocomplete="off" placeholder="搜地铁站或商场" aria-label="深圳地铁站、商场"><button id="gps">用当前位置</button></div>
+<div id="suggest"></div>
+<div id="filters"><b id="anchor"></b><select id="radius" aria-label="搜索半径"><option value="500">500 米</option><option selected value="1000">1 公里</option><option value="3000">3 公里</option><option value="5000">5 公里</option><option value="15000">15 公里</option></select></div>
+<div id="notice" role="status"></div>
+<div id="venues"></div>
+<div id="action"><button id="uncheck">清除勾选</button><button id="draw" disabled>选至少 2 家</button></div>
+<div class="credit">2026.12 · 直线距离 ·「附近」为估算位置<br>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a> · <a href="shenzhen.json" download>下载数据</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></div>
+</dialog>
+
 <aside><span id="status">随机抽选</span></aside>
 <div id="stage" aria-live="polite" aria-atomic="true"><canvas id="sky" aria-hidden="true" hidden></canvas><div id="prev"></div><h1></h1><div id="next"></div></div>
-<button id="spin">随机抽一个</button>
-<section><strong>我的选项<small></small></strong><button id="clearList">清空</button></section>
+<div id="detail" aria-live="polite"></div><button id="spin">随机抽一个</button>
+<button id="manual" hidden>返回我的选项</button><section><strong id="heading">我的选项<small></small></strong><button id="clearList">清空</button></section>
 <form><input aria-label="添加选项" required autocomplete="off"><button>添加</button></form><ul></ul>
 <footer>每项机会相同 · 选项保存在当前浏览器</footer></main>
 <script>
-const $=s=>document.querySelector(s),defaults=[['日式拉面','火锅','披萨','港式茶餐厅','泰国菜','烤肉'],['看电影','逛公园','唱 K','打保龄球','逛展','骑单车']],tabs=[...document.querySelectorAll('nav button')],out=$('h1'),input=$('input')
+const $=s=>document.querySelector(s),defaults=[['日式拉面','火锅','披萨','港式茶餐厅','泰国菜','烤肉'],['看电影','逛公园','唱 K','打保龄球','逛展','骑单车']],tabs=[...document.querySelectorAll('nav button')],out=$('h1'),input=$('form input')
 let lists=defaults.map(a=>a.slice()),mode=0,items,timer
 try{lists=JSON.parse(localStorage.getItem('suixin-v1'))||lists}catch{}
 const cheers=[
@@ -132,13 +170,105 @@ function show(k){
  out.textContent=k<0?(n<2?'请添加选项':mode?'今天玩什么？':'今天吃什么？'):items[k]
  out.style.fontSize=out.textContent.length>7?'26px':''
 }
-function render(){
- stopParty();$('#stage').classList.remove('won');clearTimeout(timer);timer=null;items=lists[mode]
+const picker=$('#picker'),place=$('#place'),venues=$('#venues'),rad=$('#radius'),notice=$('#notice'),chosen=new Map()
+let data,origin,originName='',nearby=null,request=0
+function refreshChoice(){
+ const n=chosen.size
+ $('#draw').disabled=n<2
+ $('#draw').textContent=n<2?'至少选 2 个 · 已选 '+n:'从这 '+n+' 个里抽一个'
+}
+function useLocation(name,coord){
+ request++;originName=name;origin=coord;place.value='';place.blur()
+ $('#anchor').textContent=name;$('#suggest').replaceChildren();chosen.clear();showVenues()
+}
+function suggest(){
+ const q=place.value.trim(),box=$('#suggest');box.replaceChildren()
+ if(!data)return
+ const keys=Object.keys(data[0]),top=['会展中心','购物公园','后海','世界之窗','老街','宝安中心','华强北','深圳北站']
+ let options=q?keys.filter(k=>k.includes(q)).sort((a,b)=>a.length-b.length).slice(0,40):top.filter(k=>data[0][k])
+ if(!options.length)box.textContent='没找到，试试附近地铁站或用当前位置'
+ for(const name of options){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>useLocation(name,data[0][name]);box.append(b)
+ }
+}
+function meters([lat,lon],y,x){
+ const r=Math.PI/180
+ return Math.round(12742000*Math.asin(Math.sqrt(Math.sin((lat-y)*r/2)**2+Math.cos(lat*r)*Math.cos(y*r)*Math.sin((lon-x)*r/2)**2)))
+}
+const distance=d=>d<1000?d+' 米':(d/1000).toFixed(1)+' 公里'
+function showVenues(){
+ refreshChoice();venues.replaceChildren();venues.scrollTop=0
+ if(!origin){notice.textContent='请选择一个地点。定位仅在本机计算。';return}
+ const rows=[]
+ for(const [m,name,y,x,addr] of data[1]){
+ if(m!==mode)continue
+ const d=meters(origin,y,x)
+ if(d<=+rad.value)rows.push({name,addr,d,y,x})
+ }
+ rows.sort((a,b)=>a.d-b.d)
+ notice.textContent=rows.length?'已收录 '+rows.length+' 个地点 · 按距离排序':'范围内暂无收录，试试扩大范围或切换地点'
+ for(const row of rows){
+ const label=document.createElement('label'),check=document.createElement('input'),span=document.createElement('span'),addr=document.createElement('em'),dist=document.createElement('b')
+ check.type='checkbox'
+ check.onchange=()=>{
+ if(check.checked&&chosen.size>=20){check.checked=false;return alert('最多选 20 个地点')}
+ if(check.checked)chosen.set(check,row);else chosen.delete(check)
+ refreshChoice()
+ }
+ span.textContent=row.name;addr.textContent=row.addr;span.append(addr);dist.textContent=distance(row.d)
+ label.append(check,span,dist);venues.append(label)
+ }
+}
+$('#near').onclick=async()=>{
+ $('#title').textContent=mode?'深圳 · 附近好去处':'深圳 · 附近吃什么'
+ chosen.clear();refreshChoice();picker.showModal();$('#close').focus()
+ notice.textContent='正在读取深圳地点…'
+ try{
+ if(!data){const res=await fetch('./shenzhen.json');if(!res.ok)throw Error();data=await res.json()}
+ place.value='';$('#anchor').textContent=originName||'选个出发点'
+ if(!origin)suggest();else $('#suggest').replaceChildren()
+ showVenues()
+ }catch{notice.textContent='地点加载失败，请检查网络后重新打开。'}
+}
+place.oninput=place.onfocus=suggest
+rad.onchange=()=>{chosen.clear();if(data)showVenues()}
+$('#uncheck').onclick=()=>{chosen.forEach((v,c)=>c.checked=false);chosen.clear();refreshChoice()}
+$('#close').onclick=()=>picker.close()
+picker.onclose=()=>request++
+$('#gps').onclick=()=>{
+ if(!data)return
+ const id=++request
+ const fail=()=>{if(id===request){notice.textContent='定位不可用，可手动选择地铁站或商场';suggest()}}
+ if(!navigator.geolocation)return fail()
+ notice.textContent='正在定位…'
+ navigator.geolocation.getCurrentPosition(({coords:c})=>{
+ if(id!==request)return
+ if(c.latitude<22.39||c.latitude>22.89||c.longitude<113.72||c.longitude>114.66){notice.textContent='暂时只收录深圳，请手动选择深圳地点';suggest();return}
+ useLocation('当前位置',[c.latitude,c.longitude])
+ },fail,{timeout:10000,maximumAge:60000,enableHighAccuracy:true})
+}
+$('#draw').onclick=()=>{
+ if(chosen.size<2)return
+ const pool=[...chosen.values()]
+ picker.close();render(pool);$('#stage').scrollIntoView({block:'center'});$('#spin').click()
+}
+$('#manual').onclick=()=>render()
+
+function render(pool=null){
+ nearby=pool
+ $('#near').textContent=mode?'◎ 深圳 · 选附近好去处':'◎ 深圳 · 选附近的店'
+ $('#manual').hidden=!pool
+ $('form').style.display=pool?'none':'flex'
+ $('#clearList').hidden=!!pool
+ $('#heading').firstChild.textContent=pool?originName+' · 已选':'我的选项'
+ $('#detail').textContent=''
+
+ stopParty();$('#stage').classList.remove('won');clearTimeout(timer);timer=null;items=pool?pool.map(x=>x.name):lists[mode]
  try{localStorage.setItem('suixin-v1',JSON.stringify(lists))}catch{$('footer').textContent='浏览器未能保存选项'}
  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
  input.placeholder=mode?'输入活动，多个用逗号隔开':'输入餐厅，多个用逗号隔开'
  $('small').textContent=items.length+' / 20';$('ul').replaceChildren()
- items.forEach((v,i)=>{let l=document.createElement('li'),b=document.createElement('button');l.textContent=v;b.textContent='×';b.setAttribute('aria-label','删除'+v);b.onclick=()=>{items.splice(i,1);render()};l.append(b);$('ul').append(l)})
+ items.forEach((v,i)=>{let l=document.createElement('li'),b=document.createElement('button');l.textContent=pool?v+' · '+distance(pool[i].d)+' · '+pool[i].addr:v;b.textContent='×';b.setAttribute('aria-label','删除'+v);b.onclick=()=>{if(pool){pool.splice(i,1);render(pool.length?pool:null)}else{items.splice(i,1);render()}};l.append(b);$('ul').append(l)})
  show(-1);$('#status').textContent='随机抽选';$('#spin').textContent=items.length<2?'添加选项':'随机抽一个'
 }
 tabs.forEach((b,i)=>b.onclick=()=>{if(i!==mode){mode=i;input.value='';render()}})
@@ -150,7 +280,8 @@ $('#restore').onclick=()=>{if(confirm('用示例替换当前列表？')){lists[m
 $('#clearList').onclick=()=>{if(confirm('清空当前列表？')){items.length=0;render();input.focus()}}
 $('#spin').onclick=()=>{
  if(timer)return
- if(items.length<2)return input.focus()
+ if(items.length<2)return nearby?$('#near').click():input.focus()
+ $('#detail').textContent=''
  stopParty();$('#stage').classList.remove('won')
  $('#stage').setAttribute('aria-live','off')
  const k=Math.floor(Math.random()*items.length)
@@ -159,7 +290,12 @@ $('#spin').onclick=()=>{
  function tick(){
  show((k+i)%items.length)
  if(i){out.animate([{transform:'translateY(-12px)',opacity:.4},{transform:'none',opacity:1}],{duration:60});timer=setTimeout(tick,55+Math.round(260*Math.exp(-.5*--i)))}
- else{timer=null;celebrate();$('#status').textContent=mode?'今日爽玩':'今日爽吃';$('#spin').textContent='再抽一次';if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.animate([{transform:'scale(.86)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:320})}
+ else{timer=null;celebrate();if(nearby){
+ const {addr,d,y,x}=nearby[k],link=document.createElement('a')
+ link.textContent='查看地图';link.style.color='#006879';link.target='_blank';link.rel='noopener noreferrer'
+ link.href='https://www.openstreetmap.org/?mlat='+y+'&mlon='+x+'#map=18/'+y+'/'+x
+ $('#detail').replaceChildren(addr+' · 距'+originName+'直线 '+distance(d)+' ',link)
+ }$('#status').textContent=mode?'今日爽玩':'今日爽吃';$('#spin').textContent='再抽一次';if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.animate([{transform:'scale(.86)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:320})}
  }
  tick()
 }
